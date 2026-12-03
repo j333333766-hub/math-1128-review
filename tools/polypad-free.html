@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>폴리패드로 평면 채우기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  /* 11/13 사용자: 2단계 맨 앞 — 꼭짓점 마스터 전에 폴리패드를 최대한 크게 띄워 정다각형으로 평면을 채워 보는 자유 활동(저장 없음, 그림은 이 기기에만) */
+  :root { --red:#e84118; --sky:#17b5e2; --yellow:#ffc900; --ink:#1d2433; --muted:#6b7385; --line:#e3e7ee; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { font-family:'Noto Sans KR',sans-serif; color:var(--ink); background:#fff; display:flex; flex-direction:column; }
+  .bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 10px; border-bottom:3px solid; border-image:linear-gradient(90deg,var(--red) 0 33%,var(--sky) 33% 66%,var(--yellow) 66%) 1; }
+  .bar .q { font-weight:800; font-size:15px; margin-right:4px; }
+  .bar .q small { font-weight:500; color:var(--muted); font-size:13px; margin-left:6px; }
+  .bar .sp { flex:1; }
+  .btn { display:inline-flex; align-items:center; gap:4px; padding:5px 10px; border-radius:9px; border:1px solid var(--line); background:#fff; color:var(--ink); font:700 13px 'Noto Sans KR',sans-serif; cursor:pointer; white-space:nowrap; }
+  .btn:hover { border-color:var(--sky); }
+  .btn i { width:12px; height:12px; border-radius:3px; display:inline-block; }
+  .btn.ghost { color:var(--muted); font-weight:500; }
+  .stage { flex:1; position:relative; min-height:0; }
+  #pp { position:absolute; inset:0; }
+  .nokey { position:absolute; left:16px; right:72px; top:12px; z-index:2; font-size:13px; background:#fff7d6; color:#7a5a00; border:1px solid #f0d77a; border-radius:10px; padding:8px 12px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <span class="q">한 종류의 정다각형으로 평면을 빈틈없이 채울 수 있을까요?<small>타일을 놓고 복제(Ctrl+D)해 이어 붙여 보세요</small></span>
+    <span class="sp"></span>
+    <span id="add-btns"></span>
+    <button type="button" class="btn ghost" id="b-clear" title="두 번 누르면 모두 지움">모두 지우기</button>
+  </div>
+  <div class="stage">
+    <div class="nokey hidden" id="nokey">폴리패드를 불러오지 못했어요. 새로 고쳐 주세요.</div>
+    <div id="pp"></div>
+  </div>
+<script src="tess-vertex.js"></script>
+<!-- 폴리패드 공식 JS API (Amplify). 이용 조건: 'Powered by Polypad' 표시를 가리지 않고, 파일을 우리 서버에 복사하지 않는다. 키는 polypad-tess.html 과 같음 -->
+<script src="https://polypad.amplify.com/api/latest/polypad.js?lang=ko&apiKey=yY97VSCYBjMx69o3jCOQ"></script>
+<script>
+(() => {
+  const TV = window.TessVertex, KEY = 'dg1114.pp.free';
+  let pad = null, k = 0;
+  const center = () => {
+    const el = document.getElementById('pp'), w = el.clientWidth, h = el.clientHeight;
+    let vp = { x: 0, y: 0, zoom: 1 }; try { vp = { ...vp, ...(pad.getViewport() || {}) }; } catch { /* 기본값 */ }
+    const z = vp.zoom || 1;
+    return [vp.x + (w / 2 + 120) / z, vp.y + h / 2 / z];
+  };
+  function addOne(n) {
+    if (!pad) return;
+    const [cx, cy] = center(); k = (k + 1) % 5;
+    try { const id = pad.add({ name: 'polygon', shape: TV.SHAPE[n], x: cx - 60 + k * 24, y: cy - 40 + k * 24, rot: 0, color: TV.COLOR[n] }); if (id) pad.select([id]); } catch (e) { console.error(e); }
+  }
+  const box = document.getElementById('add-btns');
+  [3, 4, 5, 6, 8].forEach((n) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.title = TV.NAME[n] + ' 한 장 놓기';
+    b.innerHTML = `<i style="background:${TV.COLOR[n]}"></i>＋${TV.NAME[n]}`;
+    b.onclick = () => addOne(n); box.append(b); b.style.marginLeft = '4px';
+  });
+  let armed = 0;
+  document.getElementById('b-clear').onclick = (e) => {
+    const b = e.currentTarget;
+    if (Date.now() - armed > 3000) { armed = Date.now(); b.textContent = '한 번 더 누르면 지워요'; setTimeout(() => { b.textContent = '모두 지우기'; }, 3100); return; }
+    try { pad.clear(); localStorage.removeItem(KEY); } catch { /* 무시 */ }
+    b.textContent = '모두 지우기';
+  };
+  const fail = (e) => { console.error(e); document.getElementById('nokey').classList.remove('hidden'); };
+  try {
+    Promise.resolve(Polypad.create(document.getElementById('pp'), {
+      sidebarTiles: true, toolbar: true, actionbar: true, settings: true, initial: { options: { sidebar: 'polygons' } },
+    })).then((p) => {
+      pad = p; window.pad = p;
+      try { const raw = localStorage.getItem(KEY); if (raw) p.unSerialize(JSON.parse(raw)); } catch (e) { console.warn('그림 불러오기', e); }
+      let t = 0;
+      p.on('change', () => { clearTimeout(t); t = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(p.serialize())); } catch { /* 저장 못 해도 그대로 */ } }, 500); });
+    }).catch(fail);
+  } catch (e) { fail(e); }
+  setTimeout(() => { if (!pad) document.getElementById('nokey').classList.remove('hidden'); }, 25000);
+})();
+</script>
+</body>
+</html>

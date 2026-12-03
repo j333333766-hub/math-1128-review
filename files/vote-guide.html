@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemini로 실시간 투표 그래프 만들기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root { --main:#2563eb; --bg:#f5f7fb; --card:#fff; --text:#1f2937; --soft:#6b7280; --warn:#fff7ed; --warnb:#f59e0b; --ok:#ecfdf5; --okb:#10b981; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:'Pretendard Variable','Pretendard','Malgun Gothic',sans-serif; line-height:1.7; }
+  .wrap { max-width:880px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:28px; margin:0 0 4px; }
+  .sub { color:var(--soft); margin:0 0 18px; }
+  .flow { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 18px; padding:0; list-style:none; }
+  .flow li { background:#fff; border:1px solid #e5e7eb; border-radius:99px; padding:3px 12px; font-size:14px; font-weight:600; }
+  .flow li b { color:var(--main); margin-right:4px; }
+  section { background:var(--card); border-radius:16px; padding:20px 22px; margin-bottom:16px; box-shadow:0 2px 10px rgba(0,0,0,.05); }
+  h2 { font-size:20px; margin:0 0 10px; display:flex; gap:10px; align-items:center; }
+  .no { display:inline-flex; width:30px; height:30px; border-radius:50%; background:var(--main); color:#fff; font-size:16px; align-items:center; justify-content:center; flex:none; }
+  ol, ul { padding-left:22px; margin:6px 0; } li { margin:4px 0; }
+  b.k { background:#eef2ff; padding:1px 7px; border-radius:6px; color:#1e40af; font-weight:700; white-space:nowrap; }
+  code { background:#f1f5f9; padding:1px 6px; border-radius:5px; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  .big { display:inline-flex; align-items:center; gap:6px; padding:12px 18px; border-radius:12px; background:var(--main); color:#fff; font-size:17px; font-weight:700; text-decoration:none; border:0; cursor:pointer; font-family:inherit; }
+  .big.ghost { background:#eef2ff; color:#1e40af; }
+  .note { background:var(--warn); border-left:4px solid var(--warnb); padding:10px 14px; border-radius:8px; margin:10px 0; }
+  .ok { background:var(--ok); border-left:4px solid var(--okb); padding:10px 14px; border-radius:8px; margin:10px 0; }
+  .prompt { position:relative; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px; margin:10px 0; }
+  .prompt .lv { font-size:13px; font-weight:700; color:var(--main); }
+  .prompt pre { margin:6px 0 0; white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:15px; }
+  .prompt.long pre { max-height:220px; overflow:auto; font-size:13px; background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:10px; font-family:ui-monospace,Consolas,monospace; }
+  .copy { position:absolute; top:10px; right:10px; border:0; background:#e0e7ff; color:#1e40af; border-radius:8px; padding:4px 12px; cursor:pointer; font-family:inherit; font-weight:700; }
+  .copy.on { background:#10b981; color:#fff; }
+  table { width:100%; border-collapse:collapse; font-size:15px; margin:8px 0; }
+  th, td { border:1px solid #e5e7eb; padding:7px 9px; text-align:left; vertical-align:top; }
+  th { background:#f3f4f6; }
+  details summary { cursor:pointer; font-weight:700; color:var(--main); }
+  @media (max-width:560px) { h1 { font-size:23px; } section { padding:16px; } .copy { position:static; display:block; margin-top:6px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Gemini로 실시간 투표 그래프 만들기</h1>
+  <p class="sub">설계서(요청문)를 Gemini에게 주고 구글 시트 + Apps Script 수업 도구를 처음부터 만들어 배포해 봅니다. 학생은 휴대폰으로 투표, 교사 화면에는 막대그래프·점그래프(평균·중앙값·최빈값)가 실시간으로 그려져요.</p>
+  <ul class="flow"><li><b>1</b>새 시트</li><li><b>2</b>요청문 → Gemini</li><li><b>3</b>파일 3개 붙여 넣기</li><li><b>4</b>setup 실행·승인</li><li><b>5</b>웹 앱 배포</li><li><b>6</b>투표해 보기</li><li><b>7</b>Gemini로 바꾸기</li></ul>
+
+  <section>
+    <h2><span class="no">0</span>준비물</h2>
+    <ul>
+      <li><b>개인 Gmail 계정</b>으로 로그인한 크롬 (학교 계정은 "모든 사용자" 배포가 막혀 있을 수 있어요)</li>
+      <li>투표해 볼 휴대폰 · Gemini (<code>gemini.google.com</code>, 같은 계정)</li>
+    </ul>
+    <div class="btns"><a class="big ghost" href="https://script.google.com/macros/s/AKfycby8BvnkmG9jUap8vMYDg7j8c-KNhnPBO5W8EUMmB0clC3azUFvLrN9wQNkuS1LGyeCRYg/exec?p=board" target="_blank" rel="noopener">완성 예시: 교사 화면 ↗</a><a class="big ghost" href="https://script.google.com/macros/s/AKfycby8BvnkmG9jUap8vMYDg7j8c-KNhnPBO5W8EUMmB0clC3azUFvLrN9wQNkuS1LGyeCRYg/exec" target="_blank" rel="noopener">완성 예시: 학생 화면 ↗</a></div>
+  </section>
+
+  <section>
+    <h2><span class="no">1</span>새 구글 시트 → Apps Script 열기</h2>
+    <div class="btns"><a class="big" href="https://sheets.new" target="_blank" rel="noopener">새 구글 시트 만들기 ↗</a></div>
+    <ol>
+      <li>시트 이름을 <b>실시간 투표</b>처럼 바꿔 둡니다(왼쪽 위 '제목 없는 스프레드시트').</li>
+      <li>메뉴 <b class="k">확장 프로그램</b> → <b class="k">Apps Script</b> → 새 탭에 편집기가 열려요.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2><span class="no">2</span>요청문을 Gemini에 붙여 넣기</h2>
+    <div class="prompt long"><span class="lv">설계서 요청문 · 통째로 복사</span><button class="copy" type="button">복사</button><pre>너는 Google Apps Script 웹 앱 전문 개발자야. 아래 설계서대로 중학교 수학 수업용 &quot;실시간 투표 그래프&quot; 웹 앱을 완성해 줘.
+
+## 0. 출력 규칙
+- 파일은 정확히 3개: Code.gs, vote.html, board.html
+- 각 파일 전체 코드를 생략 없이 하나씩 코드 블록으로 줘. &quot;...&quot;, &quot;기존 코드와 같음&quot;, &quot;여기에 추가&quot; 같은 생략 표시를 절대 쓰지 마.
+- 코드 주석과 화면 글자는 모두 한국어.
+- 코드 앞 설명은 3줄 이내, 코드 뒤에 &quot;설치 순서&quot;를 5줄 이내로.
+- 이 프로젝트는 구글 시트에 붙은 Apps Script(컨테이너 바인딩)라서 SpreadsheetApp.getActive()를 쓴다. 시트 ID를 코드에 적지 않는다.
+- 외부 라이브러리는 board.html의 Chart.js 4.4.1과 qrcodejs 1.0.0 두 개만 쓴다. vote.html은 라이브러리 없이 만든다.
+
+## 1. 시트 구조
+### 「질문」 시트
+1행 제목(8칸): 번호 | 질문 | 그래프(막대/점) | 보기(쉼표로 구분) | 최솟값 | 최댓값 | 간격 | 단위
+2행부터 한 줄 = 질문 하나. 질문 칸(B)이 빈 줄은 건너뛴다.
+- 그래프 칸에 &#x27;점&#x27;이라는 글자가 들어 있으면 type=&#x27;점&#x27;, 아니면 type=&#x27;막대&#x27;
+- 막대: 보기 칸을 쉼표로 나누고 앞뒤 공백 제거, 빈 것 제외 → options 배열. 비어 있으면 [&#x27;예&#x27;,&#x27;아니요&#x27;]
+- 점: 최솟값·최댓값·간격이 빈 칸이면 각각 0, 10, 1. 단위는 글자(빈 칸이면 &#x27;&#x27;)
+- 번호 칸이 비어 있으면 (줄 순서+1)을 번호로 쓴다. 번호는 항상 문자열로 다룬다.
+
+### 「응답」 시트
+1행 제목(4칸): 시각 | 질문번호 | 값 | 참여자
+투표할 때마다 한 줄씩 추가(appendRow). 같은 참여자가 같은 질문에 여러 번 내면 &quot;가장 아래 줄(마지막 답)&quot;만 센다.
+
+## 2. Code.gs — 상수와 함수 (이름·인자·반환 모양을 그대로 지킬 것)
+const SHEET_Q = &#x27;질문&#x27;, SHEET_R = &#x27;응답&#x27;;
+const Q_HEADER = [&#x27;번호&#x27;,&#x27;질문&#x27;,&#x27;그래프(막대/점)&#x27;,&#x27;보기(쉼표로 구분)&#x27;,&#x27;최솟값&#x27;,&#x27;최댓값&#x27;,&#x27;간격&#x27;,&#x27;단위&#x27;];
+const R_HEADER = [&#x27;시각&#x27;,&#x27;질문번호&#x27;,&#x27;값&#x27;,&#x27;참여자&#x27;];
+
+질문 객체 모양:
+- 막대: { id:&#x27;1&#x27;, text:&#x27;가장 좋아하는 계절은?&#x27;, type:&#x27;막대&#x27;, options:[&#x27;봄&#x27;,&#x27;여름&#x27;,&#x27;가을&#x27;,&#x27;겨울&#x27;] }
+- 점:   { id:&#x27;2&#x27;, text:&#x27;어젯밤 잠잔 시간은 몇 시간인가요?&#x27;, type:&#x27;점&#x27;, min:4, max:12, step:0.5, unit:&#x27;시간&#x27; }
+
+(1) doGet(e)
+  - 맨 처음 setup_() 호출(시트가 없으면 만들어 줌)
+  - e.parameter.p === &#x27;board&#x27; 이면 &#x27;board&#x27;, 아니면 &#x27;vote&#x27;
+  - HtmlService.createTemplateFromFile(page) 로 템플릿을 만들고 t.appUrl = ScriptApp.getService().getUrl()
+  - t.evaluate().setTitle(board면 &#x27;실시간 그래프&#x27;, vote면 &#x27;투표하기&#x27;)
+    .addMetaTag(&#x27;viewport&#x27;,&#x27;width=device-width, initial-scale=1&#x27;)
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL) 을 반환
+(2) onOpen() : 시트 메뉴 &#x27;실시간 투표&#x27; ▸ &#x27;처음 설정 (시트 만들기)&#x27;(setup) / &#x27;모든 응답 지우기&#x27;(clearAll)
+(3) getQuestion() → { current: 숫자, total: 숫자, question: 질문 객체 또는 null }
+  - 지금 질문 번호는 PropertiesService.getScriptProperties()의 &#x27;current&#x27;(기본 1). 1~total 밖이면 1로 본다.
+  - current는 「질문」 시트에서 몇 번째 줄인지(1부터)를 뜻한다.
+(4) submit(qid, value, voter) → { ok: true }
+  - qid로 질문을 찾고 없으면 throw new Error(&#x27;질문을 찾을 수 없어요.&#x27;)
+  - 막대: String(value).trim()이 options에 없으면 throw new Error(&#x27;보기에 없는 답이에요.&#x27;)
+  - 점: 빈 값이거나 숫자가 아니면 throw new Error(&#x27;수를 입력해 주세요.&#x27;),
+        min~max 밖이면 throw new Error(min + &#x27; ~ &#x27; + max + &#x27; 사이의 수를 입력해 주세요.&#x27;), 저장은 Number로
+  - LockService.getScriptLock().waitLock(10000) 으로 잠근 뒤 「응답」에 [new Date(), q.id, 값, String(voter).slice(0,40)] 추가, finally에서 releaseLock
+  - 저장 뒤 CacheService.getScriptCache().remove(&#x27;state&#x27;)
+(5) getState() → 아래 모양
+  { current, total, question, n,
+    counts: [보기별 인원]        // 막대일 때만
+    values: [숫자, 숫자, ...]     // 점일 때만, 간격 단위로 반올림한 값 }
+  - 캐시: CacheService.getScriptCache().get(&#x27;state&#x27;)가 있으면 JSON.parse 해서 바로 반환
+  - 없으면 계산 → cache.put(&#x27;state&#x27;, JSON.stringify(state), 2)  // 2초
+  - 참여자별 마지막 답만 모은 뒤
+    막대: counts = options.map(o → 그 보기를 고른 사람 수), n = counts 합
+    점:   values = 숫자로 바꿔 min~max 안의 것만, 반올림 roundTo_(v, step, min) 적용, n = values 길이
+(6) setCurrent(n) → getState()
+  - n을 1~total 사이로 맞춰 &#x27;current&#x27;에 문자열로 저장, 캐시 &#x27;state&#x27; 삭제 후 getState() 반환
+(7) resetCurrent() → getState() : 지금 질문의 응답 줄만 지운다
+(8) clearAll() : 모든 응답 줄을 지운다(제목 줄은 남김)
+(9) 응답 지우기 공통 함수 removeAnswers_(qid 또는 null)
+  - 잠금(LockService) 안에서: 전체 값을 읽고, 남길 줄만 골라 2행부터 내용을 비운 뒤(clearContent) 남길 줄을 다시 setValues
+  - 끝나면 캐시 &#x27;state&#x27; 삭제
+(10) roundTo_(n, step, base) = Math.round((n-base)/step)*step + base, 결과는 소수 셋째 자리에서 반올림(부동소수 오차 제거)
+(11) setup() 은 setup_()을 부르기만 한다(메뉴·실행용). setup_():
+  - 「질문」이 없으면 맨 앞에 만들고 제목 줄(굵게, 배경 #e8f0fe, 1행 고정) + 예시 4줄:
+    [1,&#x27;가장 좋아하는 계절은?&#x27;,&#x27;막대&#x27;,&#x27;봄, 여름, 가을, 겨울&#x27;,&#x27;&#x27;,&#x27;&#x27;,&#x27;&#x27;,&#x27;&#x27;]
+    [2,&#x27;어젯밤 잠잔 시간은 몇 시간인가요?&#x27;,&#x27;점&#x27;,&#x27;&#x27;,4,12,0.5,&#x27;시간&#x27;]
+    [3,&#x27;집에서 학교까지 걸리는 시간은?&#x27;,&#x27;점&#x27;,&#x27;&#x27;,0,60,5,&#x27;분&#x27;]
+    [4,&#x27;오늘 기분은 어떤가요?&#x27;,&#x27;막대&#x27;,&#x27;최고, 좋음, 보통, 피곤&#x27;,&#x27;&#x27;,&#x27;&#x27;,&#x27;&#x27;,&#x27;&#x27;]
+    B열 너비 280, D열 너비 220
+  - 「응답」이 없으면 만들고 제목 줄(같은 꾸밈, 1행 고정)
+  - 빈 &#x27;시트1&#x27;(또는 &#x27;Sheet1&#x27;)이 남아 있으면 지운다
+  - { &#x27;질문&#x27;: 시트, &#x27;응답&#x27;: 시트 } 를 반환
+(12) sheet_(name): 시트가 없으면 setup_()을 불러서라도 돌려준다
+
+## 3. vote.html — 학생 투표 화면 (휴대폰 세로 기준)
+- &lt;head&gt;에 &lt;base target=&quot;_top&quot;&gt;, &lt;meta charset=&quot;utf-8&quot;&gt;
+- 색 변수(:root): --main #2563eb, --bg #f5f7fb, --card #ffffff, --text #1f2937, --soft #6b7280
+  글꼴 &#x27;Pretendard&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif. 가운데 정렬 상자 최대 너비 520px.
+- 구조: &lt;div id=&quot;app&quot;&gt;(처음에는 &quot;질문을 불러오는 중…&quot;) 와 그 아래 &lt;div id=&quot;msg&quot;&gt;(알림 줄)
+- 참여자 아이디 myId(): localStorage &#x27;voter&#x27;에 영문·숫자 8자리 무작위 값을 한 번 만들어 저장. localStorage가 막히면 window 변수에 보관(try/catch).
+- 내가 낸 답 기억: localStorage &#x27;ans_&#x27;+질문번호 (try/catch)
+- load(): google.script.run.withSuccessHandler(draw).withFailureHandler(()=&gt;{}).getQuestion()
+  처음 한 번 + setInterval(load, 3000)
+- draw(info):
+  ★ 화면 키 = current + &#x27;|&#x27; + question.id + &#x27;|&#x27; + question.text. 지난번 키와 같으면 아무것도 하지 말고 return.
+    (3초마다 다시 그리면 입력 중인 숫자가 지워지는 문제가 생기므로 반드시 지킬 것)
+  - 질문이 null이면 &quot;아직 질문이 없어요.&quot;
+  - 위에 작은 파란 글씨 &quot;질문 {current} / {total}&quot;, 그 아래 질문 문장(24px, word-break: keep-all)
+  - 막대: 보기마다 폭 100% 큰 단추(글자 20px, 테두리 2px 둥근 14px). 누르면 그 단추만 파란 배경(.on)이 되고 바로 send
+    내가 전에 낸 답이 있으면 처음부터 그 단추에 .on
+  - 점: 숫자 입력칸(type=number, inputmode=decimal, step=any, 글자 28px 가운데) + 오른쪽 단위 글자,
+    아래 회색 안내 &quot;{min} ~ {max} {단위} 사이로 입력해요&quot;, 그 아래 폭 100% 파란 [보내기] 단추. Enter 키로도 보내기.
+    전에 낸 답이 있으면 입력칸에 넣어 둔다.
+  - 전에 낸 답이 있으면 알림 줄에 &quot;이미 냈어요. 다시 고르면 답이 바뀌어요.&quot;(초록)
+- send(q, v): 알림 &quot;보내는 중…&quot; → submit(q.id, v, myId())
+  성공: 답 기억 + &quot;보냈어요! 다시 고르면 답이 바뀌어요.&quot;(초록 #059669)
+  실패: 서버 오류 메시지 err.message(빨강 #dc2626)
+- 질문·보기 글자를 HTML에 넣을 때는 esc()로 &amp; &lt; &gt; &quot; &#x27; 를 바꿔 넣는다.
+
+## 4. board.html — 교사 그래프 화면 (TV·전자칠판 16:9 기준, 스크롤 없이 한 화면)
+- &lt;head&gt;에 &lt;base target=&quot;_top&quot;&gt;, charset, 그리고
+  &lt;script src=&quot;https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js&quot;&gt;&lt;/script&gt;
+  &lt;script src=&quot;https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js&quot;&gt;&lt;/script&gt;
+- 색 변수는 vote.html과 같다.
+- 배치: CSS grid 두 칸(왼쪽 1fr, 오른쪽 260px), 높이 100vh, 바깥 여백 20px, 칸 사이 20px
+  왼쪽 흰 카드(둥근 18px): 위에서부터 #tag &quot;질문 2 / 4&quot;(파랑 18px) → #title 질문 문장(34px) → #stat 통계 한 줄(회색 20px, 숫자는 굵게) → 남은 높이를 모두 쓰는 그래프 영역(&lt;canvas id=&quot;cv&quot;&gt;)
+  오른쪽: ① QR 카드(#qr, 200×200, 아래 &quot;휴대폰으로 찍어서 투표해요&quot;) ② 참여 카드(&quot;참여&quot; / 큰 숫자 #n 54px 파랑 / &quot;명&quot;)
+         ③ 단추 2열: [◀ 이전] [다음 ▶](파랑) / [이 질문 응답 지우기](연한 빨강, 두 칸 차지) / [전체 화면](두 칸 차지)
+  화면 폭 800px 이하에서는 한 칸으로 쌓고 그래프 높이 60vh.
+- const APP_URL = &#x27;&lt;?= appUrl ?&gt;&#x27;; 로 Code.gs가 넘긴 학생 주소를 받고 new QRCode(document.getElementById(&#x27;qr&#x27;), {text: APP_URL, width: 400, height: 400})
+- load(): 앞 요청이 끝나지 않았으면(busy) 건너뛰고, getState() 결과를 show(s)로. 처음 한 번 + setInterval(load, 2000)
+- show(s): #n = s.n. 질문이 없으면 #title에 &quot;「질문」 시트에 질문을 적어 주세요.&quot; 아니면 #tag·#title 채우고 막대면 drawBar, 점이면 drawDot
+- Chart.js 공통 옵션: responsive true, maintainAspectRatio false, animation 500ms, 범례·툴팁 끔, layout.padding.top 30
+- 그래프는 &quot;그래프 키&quot;(막대: &#x27;bar|&#x27;+id+&#x27;|&#x27;+보기들, 점: &#x27;dot|&#x27;+id+&#x27;|&#x27;+min+&#x27;|&#x27;+max+&#x27;|&#x27;+step)가 바뀔 때만 chart.destroy() 후 새로 만들고,
+  같으면 데이터만 바꿔 chart.update() 한다(2초마다 깜빡이지 않게).
+- drawBar(q, counts):
+  · 막대 색은 보기 순서대로 [&#x27;#2563eb&#x27;,&#x27;#f59e0b&#x27;,&#x27;#10b981&#x27;,&#x27;#ef4444&#x27;,&#x27;#8b5cf6&#x27;,&#x27;#ec4899&#x27;,&#x27;#14b8a6&#x27;,&#x27;#64748b&#x27;] 반복, borderRadius 8
+  · x축 글자 22px·격자 없음, y축 0부터·정수 눈금(precision 0)·suggestedMax 5
+  · 막대 위에 사람 수를 굵게 24px로 쓰는 작은 플러그인(afterDatasetsDraw, 0은 안 씀)
+  · #stat = &quot;가장 많은 답: &lt;b&gt;보기&lt;/b&gt; (N명)&quot; (같은 수면 쉼표로 모두), 응답이 없으면 &quot;아직 응답이 없어요.&quot;
+- drawDot(q, values):
+  · 값을 오름차순 정렬, 같은 값이 나올 때마다 y를 1, 2, 3 … 으로 올려 점을 위로 쌓는다 → scatter 데이터 {x: 값, y: 몇 번째}
+  · 점 색 #2563eb, 반지름 11
+  · x축: linear, min = 최솟값 - 간격/2, max = 최댓값 + 간격/2, 단위가 있으면 축 제목으로, 격자 없음
+    눈금은 afterBuildTicks에서 직접 만든다: 간격으로 시작해 (최댓값-최솟값)/간격 이 20을 넘으면 간격을 2배씩 늘려서 최솟값부터 최댓값까지(소수 셋째 자리 반올림)
+  · y축: 안 보이게, min 0.4, max = (가장 높이 쌓인 개수와 5 중 큰 값) + 0.6
+  · #stat = &quot;평균 &lt;b&gt;x&lt;/b&gt; · 중앙값 &lt;b&gt;x&lt;/b&gt; · 최빈값 &lt;b&gt;x&lt;/b&gt;&quot; (단위를 뒤에 붙이고 소수 둘째 자리까지)
+    평균 = 합/개수, 중앙값 = 가운데 값(짝수 개면 가운데 두 값의 평균), 최빈값 = 가장 많이 나온 값(여럿이면 작은 값부터 쉼표로 모두)
+- 단추:
+  · move(d): setCurrent(state.current + d) 결과를 show로
+  · 응답 지우기: 처음 누르면 글자가 &quot;한 번 더 누르면 지워져요&quot;로 바뀌고 3초 안에 다시 눌러야 resetCurrent() 실행. 3초가 지나면 원래 글자로.
+  · 전체 화면: document.documentElement.requestFullscreen() / 다시 누르면 exitFullscreen()
+
+## 5. 꼭 지킬 것 (자주 틀리는 곳)
+- Code.gs의 함수 이름(getQuestion, submit, getState, setCurrent, resetCurrent, setup, clearAll)과 HTML 쪽 google.script.run 호출 이름이 정확히 같아야 한다.
+- 서버에서 Date 객체를 화면으로 돌려주지 않는다(getState·getQuestion 반환값에는 숫자·문자열·배열만).
+- 학생이 수십 명이어도 버티도록 시트 읽기는 getDataRange().getValues() 한 번으로 하고 2초 캐시를 쓴다.
+- HTML 파일 안에서 다른 파일을 include 하지 않는다(각 파일이 혼자 완결).</pre></div>
+    <div class="btns"><a class="big" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini 열기 ↗</a></div>
+    <ol>
+      <li>위 <b class="k">복사</b> → Gemini 입력칸에 붙여 넣기(Ctrl+V) → 보내기. 1~2분 걸려요.</li>
+      <li>Gemini가 <b>Code.gs · vote.html · board.html</b> 세 개의 코드 칸을 줘요. 칸마다 오른쪽 위 <b class="k">코드 복사</b> 단추가 있어요.</li>
+    </ol>
+    <div class="note">이 요청문은 함수 이름·화면 배치·계산 방법까지 정한 <b>설계서</b>예요. 요청문을 읽어 보면 앱이 어떻게 움직이는지 알 수 있어요. 수업에 맞게 문장을 고쳐서 보내도 돼요.</div>
+    <details><summary>짧은 요청문 (기능을 Gemini에게 맡기기)</summary>
+      <div class="prompt"><span class="lv">짧은 판</span><button class="copy" type="button">복사</button><pre>구글 시트 + Apps Script로 수업용 실시간 투표 그래프 웹 앱을 만들어 줘. 파일은 Code.gs, vote.html(학생 투표, 휴대폰), board.html(교사 그래프, 주소 끝 ?p=board)이야.
+「질문」 시트(번호, 질문, 그래프 막대/점, 보기, 최솟값, 최댓값, 간격, 단위)에서 질문을 읽고, 투표는 「응답」 시트에 쌓아.
+교사 화면은 Chart.js로 막대그래프 또는 점그래프(점이면 평균·중앙값·최빈값), 학생 주소 QR, [이전]/[다음] 단추로 학생 화면도 함께 넘기기.
+한 사람 한 표(다시 내면 바뀜), 동시 투표는 LockService, 2초 캐시. setup 함수로 시트와 예시 질문을 만들어 줘. 세 파일 전체 코드를 생략 없이 줘.</pre></div>
+      <p>짧게 쓰면 Gemini가 알아서 정하는 것이 많아져 결과가 사람마다 달라져요. 설계서와 비교해 보세요.</p>
+    </details>
+  </section>
+
+  <section>
+    <h2><span class="no">3</span>Apps Script에 파일 3개 붙여 넣기</h2>
+    <table>
+      <tr><th>파일</th><th>하는 법</th></tr>
+      <tr><td><b>Code.gs</b></td><td>편집기에 이미 있는 <code>Code.gs</code>를 열고 안의 글을 모두 지운 뒤(Ctrl+A → Delete) 붙여 넣기</td></tr>
+      <tr><td><b>vote</b></td><td>왼쪽 <b>파일</b> 옆 <b class="k">＋</b> → <b class="k">HTML</b> → 이름에 <code>vote</code> 만 입력(.html 은 쓰지 않음) → 안의 글을 지우고 붙여 넣기</td></tr>
+      <tr><td><b>board</b></td><td>같은 방법으로 <code>board</code> 만들고 붙여 넣기</td></tr>
+    </table>
+    <p>다 넣었으면 <b class="k">저장</b>(Ctrl+S 또는 💾).</p>
+    <div class="note">이름을 <code>vote.html</code>로 적으면 <code>vote.html.html</code>이 되어 화면이 안 열려요.</div>
+  </section>
+
+  <section>
+    <h2><span class="no">4</span>setup 실행 → 권한 승인</h2>
+    <ol>
+      <li>편집기 위쪽 함수 고르는 칸에서 <b class="k">setup</b>을 고르고 <b class="k">▶ 실행</b></li>
+      <li>'승인 필요' → <b class="k">권한 검토</b> → 내 계정 고르기</li>
+      <li>"Google에서 확인하지 않은 앱" 화면이 나오면 왼쪽 아래 <b class="k">고급</b> → <b class="k">(안전하지 않음)으로 이동</b> → <b class="k">허용</b>(또는 계속)</li>
+      <li>시트 탭으로 돌아가 <b>「질문」·「응답」</b> 탭과 예시 질문 4줄이 생겼는지 확인</li>
+    </ol>
+    <div class="ok">"확인하지 않은 앱" 경고는 내가 만든 스크립트라서 뜨는 정상 화면이에요. 이 스크립트는 내 시트에만 접근해요.</div>
+  </section>
+
+  <section>
+    <h2><span class="no">5</span>웹 앱으로 배포</h2>
+    <ol>
+      <li>오른쪽 위 <b class="k">배포</b> → <b class="k">새 배포</b> → 톱니바퀴 → <b class="k">웹 앱</b></li>
+      <li>다음 사용자 인증 정보로 실행: <b class="k">나</b> · 액세스 권한: <b class="k">모든 사용자</b> → <b class="k">배포</b></li>
+      <li>나온 <b>웹 앱 URL</b>을 복사해 둬요.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2><span class="no">6</span>투표해 보기</h2>
+    <table>
+      <tr><th>화면</th><th>주소</th><th>쓰는 곳</th></tr>
+      <tr><td>교사 그래프</td><td>웹 앱 URL 끝에 <code>?p=board</code></td><td>TV·전자칠판</td></tr>
+      <tr><td>학생 투표</td><td>웹 앱 URL 그대로 (교사 화면의 QR)</td><td>휴대폰</td></tr>
+    </table>
+    <ul>
+      <li>휴대폰으로 QR을 찍어 투표하면 2~3초 안에 그래프가 자라요. 같은 휴대폰으로 다시 고르면 답이 바뀌어요(한 사람 한 표).</li>
+      <li><b>다음 ▶</b>을 누르면 학생 화면도 다음 질문으로 바뀌어요. 점그래프 위에는 평균·중앙값·최빈값이 나와요.</li>
+      <li>내 질문은 시트 「질문」 탭에 한 줄씩 적어요. 그래프 칸은 <b>막대</b>(보기는 쉼표로) 또는 <b>점</b>(최솟값·최댓값·간격·단위).</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="no">7</span>Gemini로 기능 바꾸기</h2>
+    <ol>
+      <li>같은 Gemini 대화에 아래 요청을 보내요. (새 대화라면 바꿀 파일 내용을 함께 붙여 넣기)</li>
+      <li>Gemini가 준 파일 <b>전체</b>로 바꿔 넣고 저장(Ctrl+S)</li>
+      <li><b class="k">배포</b> → <b class="k">배포 관리</b> → 연필 → 버전 <b class="k">새 버전</b> → <b class="k">배포</b></li>
+    </ol>
+    <div class="note"><b>주의:</b> 고친 뒤 "새 배포"를 누르면 주소가 바뀌어요. 꼭 <b>배포 관리 → 새 버전</b>으로 하세요. 그러면 QR 주소가 그대로예요.</div>
+    <div class="prompt"><span class="lv">쉬움 · board.html</span><button class="copy" type="button">복사</button><pre>이 Apps Script HTML 파일에서 막대그래프 색을 파스텔 톤으로 바꾸고, 질문 글자를 더 크게 해줘. 다른 기능은 그대로 두고 파일 전체 코드를 줘.</pre></div>
+    <div class="prompt"><span class="lv">쉬움 · board.html</span><button class="copy" type="button">복사</button><pre>이 파일의 막대그래프를 원그래프로 바꾸고, 각 조각에 비율(%)을 표시해줘. 점그래프는 그대로 두고 파일 전체 코드를 줘.</pre></div>
+    <div class="prompt"><span class="lv">보통 · board.html</span><button class="copy" type="button">복사</button><pre>점그래프 아래에 도수분포표(계급, 도수)를 표로 보여줘. 계급의 크기는 질문의 &#x27;간격&#x27; 값을 써줘. 파일 전체 코드를 줘.</pre></div>
+    <div class="prompt"><span class="lv">보통 · vote.html</span><button class="copy" type="button">복사</button><pre>학생 투표 화면에서 답을 보내면 화면에 축하 효과(색종이)가 잠깐 나오게 해줘. 외부 라이브러리 없이 만들어 주고 파일 전체 코드를 줘.</pre></div>
+    <div class="prompt"><span class="lv">도전 · board.html</span><button class="copy" type="button">복사</button><pre>교사 화면에 &#x27;결과 숨기기&#x27; 단추를 넣어줘. 누르면 그래프와 통계가 가려지고 참여 인원만 보이다가, 다시 누르면 결과가 나타나게 해줘. 파일 전체 코드를 줘.</pre></div>
+    <div class="prompt"><span class="lv">도전 · Code.gs + vote.html</span><button class="copy" type="button">복사</button><pre>막대그래프 질문에서 보기를 여러 개 고를 수 있게(복수 선택) 바꾸고 싶어. 「질문」 시트의 그래프 칸에 &#x27;복수&#x27;라고 쓰면 복수 선택이 되게 Code.gs와 vote.html을 고쳐줘. 두 파일 전체 코드를 줘.</pre></div>
+  </section>
+
+  <section>
+    <h2><span class="no">!</span>막혔을 때</h2>
+    <table>
+      <tr><th>증상</th><th>해결</th></tr>
+      <tr><td>오류 문장이 뜸 · 화면이 이상함</td><td>오류 문장(또는 화면 캡처)을 Gemini에 붙여 넣고 <b>"원인을 고쳐서 바뀐 파일 전체를 다시 줘"</b></td></tr>
+      <tr><td>Gemini가 코드를 중간까지만 줌 · "…" 생략</td><td><b>"생략 없이 ○○ 파일 전체를 다시 줘"</b></td></tr>
+      <tr><td>「질문」 시트가 없음</td><td>4단계 <b>setup ▶ 실행</b>을 했는지 확인</td></tr>
+      <tr><td>"액세스 권한이 필요합니다" / 로그인 화면</td><td>배포 때 액세스를 <b>모든 사용자</b>로 했는지 확인 → 배포 관리에서 고치기</td></tr>
+      <tr><td>고쳤는데 화면이 그대로</td><td>저장(Ctrl+S) 후 <b>배포 관리 → 새 버전</b>을 했는지, 화면 새로고침</td></tr>
+      <tr><td>"Script function not found: doGet"</td><td>Code.gs가 비었거나 저장이 안 됨 → Code.gs 다시 붙여 넣고 저장 → 새 버전 배포</td></tr>
+      <tr><td>그래프가 느리게 바뀜</td><td>교사 화면 탭을 앞에 띄워 두세요. 뒤에 숨은 탭은 브라우저가 느리게 돌려요</td></tr>
+    </table>
+    <details><summary>시간이 모자라면 · 완성된 템플릿 사본으로 바로 하기</summary>
+      <p>Gemini가 만든 것과 같은 기능의 완성본을 복사해 5단계(배포)부터 할 수 있어요.</p>
+      <div class="btns"><a class="big ghost" href="https://docs.google.com/spreadsheets/d/1obKXtw_Mno9ML2tVpOBwPth8v54eLY1N6qkpU3mjz1U/copy" target="_blank" rel="noopener">템플릿 사본 만들기 ↗</a></div>
+    </details>
+  </section>
+</div>
+<script>
+  document.querySelectorAll('.copy').forEach(b => b.onclick = () => {
+    const t = b.parentElement.querySelector('pre').innerText;
+    const done = () => { b.textContent = '복사됨 ✓'; b.classList.add('on'); setTimeout(() => { b.textContent = '복사'; b.classList.remove('on'); }, 1800); };
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(done).catch(() => {
+      const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select();
+      try { document.execCommand('copy'); done(); } catch (e) {} a.remove();
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+/* 2부·3부 정류장 카드 */
+.evo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 4px; }
+.evo .ev { background: #fff; border: 1.5px solid var(--c); color: #333; border-radius: 99px; padding: 3px 12px; font-size: 14px; font-weight: 700; }
+.evo .arr { color: var(--c); font-weight: 800; }
+.stops { display: grid; gap: 14px; margin-top: 14px; }
+.stop { background: #fff; border: 1px solid var(--line, #e5e5e5); border-left: 5px solid var(--c); border-radius: 12px; padding: 14px 16px; }
+.stop h3 { margin: 6px 0 6px; font-size: 19px; }
+.stop p { margin: 6px 0; line-height: 1.65; }
+.stop-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.stop-no { background: var(--c); color: #fff; font-weight: 800; border-radius: 6px; padding: 1px 8px; }
+.stop-term { font-weight: 700; color: #555; }
+.stop-unit { color: #666; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips span { font-size: 12px; background: #f3f5f7; border: 1px solid #e2e6ea; border-radius: 6px; padding: 1px 7px; color: #444; }
+.stop-case { background: #f6fbff; border: 1px solid #cfe9f6; border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 14.5px; }
+.stop-case ul { margin: 6px 0 0; padding-left: 20px; line-height: 1.6; }
+.stop-imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin: 8px 0; }
+.stop-imgs img { width: 100%; border-radius: 8px; border: 1px solid #e5e5e5; cursor: zoom-in; display: block; }
+.stop-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.stop-links a { font-size: 14px; font-weight: 700; text-decoration: none; color: #0b6f95; background: #eef9fd; border: 1px solid #bfe6f5; border-radius: 8px; padding: 5px 10px; }
+.stop-links a:hover { background: #dff3fb; }
+.gallery img { cursor: zoom-in; }

@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>피타고라스 음률 시각화 (완전5도 & 완전8도)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --text-color: #333;
+            --white-key: #ffffff;
+            --black-key: #2c3e50;
+            --key-border: #bdc3c7;
+            
+            /* Highlight Colors */
+            --color-selected: #f1c40f;      /* 노란색 (선택됨) */
+            --color-p5-up: #3498db;         /* 파란색 (완전5도 위) */
+            --color-p5-down: #2980b9;       /* 짙은 파란색 (완전5도 아래) */
+            --color-p8-up: #e74c3c;         /* 빨간색 (완전8도 위) */
+            --color-p8-down: #c0392b;       /* 짙은 빨간색 (완전8도 아래) */
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 40px 20px;
+        }
+
+        h1 {
+            margin-top: 0;
+            color: #2c3e50;
+            text-align: center;
+        }
+
+        .description {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+            color: #555;
+            line-height: 1.6;
+        }
+
+        .legend {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+            font-size: 0.95em;
+        }
+
+        .color-box {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            border: 1px solid rgba(0,0,0,0.1);
+        }
+
+        /* Keyboard Container */
+        .keyboard-wrapper {
+            width: 100%;
+            max-width: 1150px;
+            overflow-x: auto; /* 화면이 좁을 때 스크롤 허용 */
+            padding-bottom: 20px;
+        }
+
+        .piano {
+            position: relative;
+            height: 300px; /* 건반 높이 */
+            margin: 0 auto;
+            border: 4px solid #333;
+            border-radius: 8px;
+            background-color: #333;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            /* JS에서 너비 자동 계산됨 */
+        }
+
+        /* Key Styles */
+        .key {
+            position: absolute;
+            top: 0;
+            box-sizing: border-box;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            transition: background-color 0.2s;
+            user-select: none;
+        }
+
+        .key.white {
+            width: 50px;
+            height: 100%;
+            background-color: var(--white-key);
+            border-right: 1px solid var(--key-border);
+            border-bottom-left-radius: 4px;
+            border-bottom-right-radius: 4px;
+            z-index: 1;
+            align-items: flex-end;
+            padding-bottom: 15px;
+        }
+        
+        .key.white:first-child { border-left: 1px solid var(--key-border); border-bottom-left-radius: 6px; }
+        .key.white:last-child { border-right: none; border-bottom-right-radius: 6px; }
+
+        .key.black {
+            width: 30px;
+            height: 60%; /* 흰 건반 높이의 60% */
+            background-color: var(--black-key);
+            border-bottom-left-radius: 4px;
+            border-bottom-right-radius: 4px;
+            z-index: 2;
+            align-items: flex-end;
+            padding-bottom: 15px;
+            color: white;
+        }
+
+        .key:active {
+            filter: brightness(0.9);
+        }
+
+        /* Labels */
+        .note-label {
+            font-size: 0.85em;
+            font-weight: 500;
+            pointer-events: none; /* 텍스트 클릭 방지 */
+        }
+
+        .black .note-label {
+            font-size: 0.75em;
+            color: rgba(255,255,255,0.8);
+        }
+
+        /* Highlight Classes */
+        .key.selected { background-color: var(--color-selected) !important; color: #333; border: 2px solid #e67e22; z-index: 3;}
+        .key.p5-up { background-color: var(--color-p5-up) !important; color: white; z-index: 3;}
+        .key.p5-down { background-color: var(--color-p5-down) !important; color: white; z-index: 3;}
+        .key.p8-up { background-color: var(--color-p8-up) !important; color: white; z-index: 3;}
+        .key.p8-down { background-color: var(--color-p8-down) !important; color: white; z-index: 3;}
+
+        /* Interval Badge (pops up above the text) */
+        .interval-badge {
+            position: absolute;
+            top: -35px; /* 건반 위에 표시 */
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75em;
+            font-weight: bold;
+            color: white;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 10;
+        }
+        
+        .key.white .interval-badge { top: auto; bottom: 40px; } /* 흰 건반은 텍스트 위쪽에 배치 */
+        .key.black .interval-badge { top: auto; bottom: 35px; } 
+
+        .key.selected .interval-badge { background-color: #e67e22; opacity: 1; }
+        .key.p5-up .interval-badge { background-color: var(--color-p5-up); opacity: 1; }
+        .key.p5-down .interval-badge { background-color: var(--color-p5-down); opacity: 1; }
+        .key.p8-up .interval-badge { background-color: var(--color-p8-up); opacity: 1; }
+        .key.p8-down .interval-badge { background-color: var(--color-p8-down); opacity: 1; }
+        /* 11/13 사용자: 숫자키 1~0 으로 흰건반 10개 연주(←/→ 로 한 옥타브씩 옮김) */
+        .note-label { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+        .kbd { display: inline-block; min-width: 18px; padding: 1px 4px; border: 1.5px solid #d9b44a; border-bottom-width: 3px; border-radius: 5px; background: #fff4c2; color: #7a5a00; font: 700 13px/1.3 Consolas, 'Courier New', monospace; text-align: center; }
+        .kbd.off { visibility: hidden; }
+        .kbd.arr { background: #f4f6f9; border-color: #9aa3b2; color: #2c3e50; }
+        .key.down { filter: brightness(0.82); transform: translateY(2px); }
+        .key.white .interval-badge { bottom: 70px !important; }
+        .key.white.selected, .key.white.p5-up, .key.white.p5-down, .key.white.p8-up, .key.white.p8-down { z-index: 2 !important; }
+        .key.black { z-index: 3 !important; }
+        .kbd-tip { font-size: 0.9em; color: #6b7385; margin-top: 6px; text-align: center; }
+        .kbd-tip b { color: #2c3e50; }
+
+    </style>
+</head>
+<body>
+
+    <h1>피타고라스 음률 시각화 웹앱</h1>
+    <p class="description">
+        아무 건반이나 클릭하거나 <b>숫자키 1~0</b>으로 연주해 보세요(노란 숫자 = 누를 키). <br>
+        선택한 건반을 기준으로 <b>완전5도(7반음)</b>와 <b>완전8도(12반음)</b> 간격의 건반이 표시됩니다.
+    </p>
+
+    <div class="legend">
+        <div class="legend-item"><div class="color-box" style="background: var(--color-selected);"></div> 기준음</div>
+        <div class="legend-item"><div class="color-box" style="background: var(--color-p5-up);"></div> 완전5도 위</div>
+        <div class="legend-item"><div class="color-box" style="background: var(--color-p5-down);"></div> 완전5도 아래</div>
+        <div class="legend-item"><div class="color-box" style="background: var(--color-p8-up);"></div> 완전8도 위</div>
+        <div class="legend-item"><div class="color-box" style="background: var(--color-p8-down);"></div> 완전8도 아래</div>
+    </div>
+
+    <div class="keyboard-wrapper">
+        <div class="piano" id="piano"></div>
+    </div>
+    <p class="kbd-tip">숫자키 <span class="kbd">1</span>~<span class="kbd">0</span> = 노란 숫자가 붙은 흰건반 10개 (지금 <b id="win-name">도4~미5</b>) · <span class="kbd arr">←</span> <span class="kbd arr">→</span> 한 옥타브씩 옮기기 · 키가 안 먹으면 건반을 한 번 클릭하세요</p>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const piano = document.getElementById('piano');
+            
+            // C3 (MIDI 48) ~ C6 (MIDI 84) 설정
+            const startMidi = 48; 
+            const endMidi = 84;
+            
+            const notes = ['도', '도#', '레', '레#', '미', '파', '파#', '솔', '솔#', '라', '라#', '시'];
+            
+            const whiteKeyWidth = 50;
+            let whiteKeyCount = 0;
+
+            // 1단계: 건반 생성 및 배치
+            for (let midi = startMidi; midi <= endMidi; midi++) {
+                const noteIndex = midi % 12;
+                const octave = Math.floor(midi / 12) - 1; // MIDI 60 = C4
+                const noteName = notes[noteIndex];
+                const isBlack = noteName.includes('#');
+
+                const key = document.createElement('div');
+                key.classList.add('key');
+                key.classList.add(isBlack ? 'black' : 'white');
+                key.dataset.midi = midi;
+
+                // 라벨 추가 (도4, 레4 등)
+                const label = document.createElement('div');
+                label.className = 'note-label';
+                label.textContent = `${noteName}${octave}`;
+                if (!isBlack) { const kb = document.createElement('span'); kb.className = 'kbd off'; label.appendChild(kb); }
+                key.appendChild(label);
+
+                // 인터벌 뱃지 엘리먼트 (기본은 숨김 상태)
+                const badge = document.createElement('div');
+                badge.className = 'interval-badge';
+                key.appendChild(badge);
+
+                // 위치 계산 (절대 위치 지정)
+                if (!isBlack) {
+                    key.style.left = `${whiteKeyCount * whiteKeyWidth}px`;
+                    whiteKeyCount++;
+                } else {
+                    // 검은 건반은 이전 흰 건반과 다음 흰 건반 사이에 배치
+                    const blackKeyWidth = 30;
+                    key.style.left = `${(whiteKeyCount * whiteKeyWidth) - (blackKeyWidth / 2)}px`;
+                }
+
+                // 클릭 이벤트 등록
+                key.addEventListener('click', () => { press(midi); window.focus(); });
+
+                piano.appendChild(key);
+            }
+
+            // 11/13 숫자키 연주: 흰건반 10개 구간(도3·도4·도5에서 시작, 처음은 도4~미5 = ①번 도구와 같음)
+            const WHITES = [...piano.querySelectorAll('.key.white')].map((k) => Number(k.dataset.midi));
+            const STARTS = [0, 7, 14];   // WHITES 안 시작 위치(도3, 도4, 도5)
+            let win = 1, NUM = {};
+            function drawWin() {
+                NUM = {};
+                WHITES.slice(STARTS[win], STARTS[win] + 10).forEach((m, i) => { NUM['Digit' + ((i + 1) % 10)] = m; NUM['Numpad' + ((i + 1) % 10)] = m; });
+                const on = new Map(Object.entries(NUM).filter(([c]) => c.startsWith('Digit')).map(([c, m]) => [m, c.slice(5)]));
+                piano.querySelectorAll('.key.white').forEach((k) => {
+                    const kb = k.querySelector('.kbd'), d = on.get(Number(k.dataset.midi));
+                    kb.textContent = d || ''; kb.classList.toggle('off', !d);
+                });
+                const ws = WHITES.slice(STARTS[win], STARTS[win] + 10), nm = (m) => notes[m % 12] + (Math.floor(m / 12) - 1);
+                document.getElementById('win-name').textContent = `${nm(ws[0])}~${nm(ws[ws.length - 1])}`;
+            }
+            let ac = null;
+            function playNote(midi) {
+                try {
+                    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+                    if (ac.state === 'suspended') ac.resume();
+                    const f = 440 * Math.pow(2, (midi - 69) / 12), t = ac.currentTime;
+                    const g = ac.createGain(); g.connect(ac.destination);
+                    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+                    [[1, 'triangle', 1], [2, 'sine', 0.25]].forEach(([mul, type, v]) => {
+                        const o = ac.createOscillator(), og = ac.createGain();
+                        o.type = type; o.frequency.value = f * mul; og.gain.value = v;
+                        o.connect(og); og.connect(g); o.start(t); o.stop(t + 1.5);
+                    });
+                } catch (e) { console.warn('소리', e); }
+            }
+            function press(midi) {
+                playNote(midi); highlightIntervals(midi);
+                const k = piano.querySelector(`.key[data-midi="${midi}"]`);
+                if (k) { k.classList.add('down'); clearTimeout(k._t); k._t = setTimeout(() => k.classList.remove('down'), 160); }
+            }
+            document.addEventListener('keydown', (e) => {
+                if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+                if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+                    e.preventDefault();
+                    win = Math.max(0, Math.min(STARTS.length - 1, win + (e.code === 'ArrowRight' ? 1 : -1))); drawWin(); return;
+                }
+                const m = NUM[e.code];
+                if (m === undefined) return;
+                e.preventDefault(); press(m);
+            });
+            drawWin();
+
+            // 피아노 컨테이너 전체 너비 설정
+            piano.style.width = `${whiteKeyCount * whiteKeyWidth}px`;
+
+
+            // 2단계: 인터랙션 로직
+            function highlightIntervals(selectedMidi) {
+                // 1. 기존 강조 효과 모두 초기화
+                document.querySelectorAll('.key').forEach(key => {
+                    key.classList.remove('selected', 'p5-up', 'p5-down', 'p8-up', 'p8-down');
+                    const badge = key.querySelector('.interval-badge');
+                    if(badge) badge.textContent = '';
+                });
+
+                // 2. 기준음 강조
+                const baseKey = document.querySelector(`.key[data-midi="${selectedMidi}"]`);
+                if (baseKey) {
+                    baseKey.classList.add('selected');
+                    baseKey.querySelector('.interval-badge').textContent = '기준';
+                }
+
+                // 3. 관계음 강조 (함수 활용)
+                // 완전5도 = 반음 7개 간격
+                // 완전8도 = 반음 12개 간격
+                applyHighlight(selectedMidi + 7, 'p5-up', '완전5도 위');
+                applyHighlight(selectedMidi - 7, 'p5-down', '완전5도 아래');
+                applyHighlight(selectedMidi + 12, 'p8-up', '완전8도 위');
+                applyHighlight(selectedMidi - 12, 'p8-down', '완전8도 아래');
+            }
+
+            function applyHighlight(targetMidi, className, badgeText) {
+                const targetKey = document.querySelector(`.key[data-midi="${targetMidi}"]`);
+                // 건반 범위를 벗어난 음은 표시하지 않음
+                if (targetKey) {
+                    targetKey.classList.add(className);
+                    const badge = targetKey.querySelector('.interval-badge');
+                    if (badge) badge.textContent = badgeText;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
